@@ -18,6 +18,13 @@ def print_debit_advice(advice: DebitAdvice, req: RemittanceRequest, customer: Cu
         print()
         return
 
+    if advice.status == "CANCELLED":
+        print(f"Cancellation charge: INR {advice.cancellation_charge:,.2f}")
+        print(f"TOTAL DEBIT AMOUNT: INR {advice.total_debit_inr:>12,.2f}")
+        print("=" * 70)
+        print()
+        return
+
     if advice.status == "HOLD":
         print(f"Notice            : {advice.reject_reason}")
         print("Value Date        : PENDING COMPLIANCE CLEARANCE")
@@ -41,6 +48,8 @@ def print_debit_advice(advice: DebitAdvice, req: RemittanceRequest, customer: Cu
     print(f"GST on Bank Fee   : INR {advice.gst_flat_charge:>12,.2f}")
     print(f"Conversion GST    : INR {advice.gst_conversion:>12,.2f}")
     print(f"TCS Collected     : INR {advice.tcs_amount:>12,.2f}")
+    if advice.repricing_debit:
+        print(f"Repricing debit   : INR {advice.repricing_debit:>12,.2f}")
     print("-" * 70)
     print(f"TOTAL DEBIT AMOUNT: INR {advice.total_debit_inr:>12,.2f}")
     print("=" * 70)

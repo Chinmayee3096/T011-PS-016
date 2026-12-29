@@ -13,6 +13,7 @@ class Customer:
     fy_lrs_usd: Decimal     # Total USD remitted in this FY
     fy_tcs_inr: Decimal     # Total INR remitted in this FY for TCS tracking
     edu_loan_flag: bool
+    fy_opening: str = ""
 
 @dataclass
 class RemittanceRequest:
@@ -29,7 +30,7 @@ class RemittanceRequest:
 class DebitAdvice:
     txn_id: str
     cust_id: str
-    status: str             # 'ACCEPTED', 'REJECTED', 'HOLD'
+    status: str             # 'ACCEPTED', 'REJECTED', 'HOLD', 'CANCELLED'
     rule_ids: list[str]
     reject_reason: Optional[str] = None
     interbank_rate: Optional[Decimal] = None
@@ -41,3 +42,5 @@ class DebitAdvice:
     tcs_amount: Optional[Decimal] = None
     total_debit_inr: Optional[Decimal] = None
     value_date: Optional[date] = None
+    repricing_debit: Decimal = Decimal("0.00")
+    cancellation_charge: Decimal = Decimal("0.00")

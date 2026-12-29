@@ -23,6 +23,13 @@ def add_business_days(start_date: date, days: int, holidays: set[date]) -> date:
     return cur
 
 
+def compute_booking_date(req_dt: datetime, ind_holidays: set[date]) -> date:
+    day = req_dt.date()
+    if req_dt.time() >= CUTOFF_TIME or not is_business_day(day, ind_holidays):
+        return add_business_days(day, 1, ind_holidays)
+    return day
+
+
 def compute_value_date(
     req_dt: datetime,
     currency: str,
@@ -34,14 +41,10 @@ def compute_value_date(
     Computes the settlement value date:
       1. Indian cut-off logic (14:30:00) and Indian banking calendar (BR-06)
       2. USD correspondent banking rule (> USD 10,000 carries T+1) (BR-07)
-      3. Destination calendar roll: pushed forward while on destination holiday/weekend
+      3. Both India and the destination must be open for settlement.
     """
     rules = ["BR-06"]
-    cur_date = req_dt.date()
-
-    # Step A: Cut-off logic on Indian business day
-    if req_dt.time() >= CUTOFF_TIME or not is_business_day(cur_date, ind_holidays):
-        cur_date = add_business_days(cur_date, 1, ind_holidays)
+    cur_date = compute_booking_date(req_dt, ind_holidays)
 
     # Step B: USD correspondent banking rule (BR-07)
     # Strictly > USD 10,000 carries an additional correspondent business day
@@ -49,9 +52,8 @@ def compute_value_date(
         rules.append("BR-07")
         cur_date = add_business_days(cur_date, 1, ind_holidays)
 
-    # Step C: Destination country holiday / weekend roll
-    # Value date is pushed forward while it falls on a destination holiday or weekend
-    while not is_business_day(cur_date, dest_holidays):
+    while not (is_business_day(cur_date, ind_holidays)
+               and is_business_day(cur_date, dest_holidays)):
         cur_date += timedelta(days=1)
 
     return cur_date, rules

@@ -62,10 +62,9 @@ class TestForexRemittanceEngine(unittest.TestCase):
         ind_hols = {date(2026, 10, 16)}            # Friday is IND holiday
         dest_hols = {date(2026, 10, 15)}           # Thursday is US holiday
         # Request on 15th before cut-off -> Base date 15th.
-        # But 15th is US holiday -> rolls to 16th.
-        # 16th is working in US -> value date settles on 16th.
+        # The 16th is closed in India, then the weekend intervenes.
         val_date, _ = compute_value_date(req_dt, 'EUR', Decimal('5000'), ind_hols, dest_hols)
-        self.assertEqual(val_date, date(2026, 10, 16))
+        self.assertEqual(val_date, date(2026, 10, 19))
 
     # 6. Edge Case: Exactly USD 250,000 LRS annual cap
     def test_exact_lrs_limit_boundary(self):

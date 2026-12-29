@@ -18,9 +18,9 @@ def load_customers(filepath: str) -> dict[str, Customer]:
             residency = (row.get('residency') or row.get('Residency') or '').strip()
             kyc_level = (row.get('kyc_level') or row.get('KYC_Level') or '').strip()
 
-            raw_lrs = row.get('fy_lrs_usd') or row.get('lrs_spent') or '0.0'
-            raw_tcs = row.get('fy_tcs_inr') or row.get('tcs_paid') or '0.0'
-            raw_edu = row.get('edu_loan_flag') or 'FALSE'
+            raw_lrs = row.get('fy_lrs_used_usd') or row.get('fy_lrs_usd') or row.get('lrs_spent') or '0.0'
+            raw_tcs = row.get('fy_inr_aggregate') or row.get('fy_tcs_inr') or row.get('tcs_paid') or '0.0'
+            raw_edu = row.get('education_loan_flag') or row.get('edu_loan_flag') or 'FALSE'
 
             customers[cid] = Customer(
                 cust_id=cid,
@@ -31,6 +31,7 @@ def load_customers(filepath: str) -> dict[str, Customer]:
                 fy_lrs_usd=Decimal(str(raw_lrs).strip()),
                 fy_tcs_inr=Decimal(str(raw_tcs).strip()),
                 edu_loan_flag=str(raw_edu).strip().upper() == 'TRUE',
+                fy_opening=(row.get('fy_opening') or '').strip(),
             )
     return customers
 

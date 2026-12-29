@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
 
 PAISA = Decimal('0.01')
 
@@ -25,7 +26,8 @@ def calculate_conversion_gst(gross_inr: Decimal) -> Decimal:
 
     return gst.quantize(PAISA, rounding=ROUND_HALF_UP)
 
-def calculate_tcs(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str, edu_loan: bool) -> tuple[Decimal, Decimal]:
+def calculate_tcs(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str,
+                  edu_loan: bool, loan_funded_inr: Optional[Decimal] = None) -> tuple[Decimal, Decimal]:
     """
     BR-04: TCS cumulative calculation
     - Nil up to Rs 10 Lakh aggregate
@@ -33,6 +35,12 @@ def calculate_tcs(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str, 
     - Education / Medical without loan: 5%
     - All other purposes: 20%
     """
+    if loan_funded_inr is not None:
+        if not loan_funded_inr.is_finite() or not 0 <= loan_funded_inr <= gross_inr:
+            raise ValueError("loan_funded_inr must be between zero and the gross INR amount")
+        if loan_funded_inr and (purpose_code != 'S0305' or not edu_loan):
+            raise ValueError("positive loan_funded_inr requires education and an education loan")
+
     threshold = Decimal('1000000.00')
     current_total = prior_fy_inr + gross_inr
 
@@ -47,8 +55,13 @@ def calculate_tcs(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str, 
         taxable_inr = current_total - threshold
 
     # Determine tax rate based on purpose code
-    if purpose_code == 'S0305' and edu_loan:
-        tax_rate = Decimal('0.005')  # 0.5%
+    if purpose_code == 'S0305' and edu_loan and gross_inr:
+        # Legacy commands have only the loan flag. The sample pack supplies
+        # the funded portion of this remittance, not the sanctioned limit.
+        funded = gross_inr if loan_funded_inr is None else loan_funded_inr
+        loan_share = taxable_inr * funded / gross_inr
+        tcs = loan_share * Decimal('0.005') + (taxable_inr - loan_share) * Decimal('0.05')
+        return tcs.quantize(PAISA, rounding=ROUND_HALF_UP), current_total
     elif purpose_code in ['S0305', 'S1302']:
         tax_rate = Decimal('0.05')   # 5%
     else:
@@ -57,11 +70,12 @@ def calculate_tcs(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str, 
     tcs = (taxable_inr * tax_rate).quantize(PAISA, rounding=ROUND_HALF_UP)
     return tcs, current_total
 
-def calculate_all_charges(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str, edu_loan: bool) -> dict:
+def calculate_all_charges(gross_inr: Decimal, prior_fy_inr: Decimal, purpose_code: str,
+                          edu_loan: bool, loan_funded_inr: Optional[Decimal] = None) -> dict:
     flat_charge = Decimal('500.00')
     gst_flat_charge = Decimal('90.00')  # 18% of 500
     conv_gst = calculate_conversion_gst(gross_inr)
-    tcs, updated_fy_inr = calculate_tcs(gross_inr, prior_fy_inr, purpose_code, edu_loan)
+    tcs, updated_fy_inr = calculate_tcs(gross_inr, prior_fy_inr, purpose_code, edu_loan, loan_funded_inr)
 
     total_debit = gross_inr + flat_charge + gst_flat_charge + conv_gst + tcs
     return {
